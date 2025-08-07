@@ -1,0 +1,23 @@
+{
+  "url": "https://script.google.com/macros/s/AKfycbwB0PyQVnhQTY3tYymeTYmka-E0BxcHnztFjsOQ7l7MPTEJ8VvWxQ07dzVE_584TdI4/exec",
+  "frames": [
+    "sandboxFrame",
+    "userHtmlFrame"
+  ],
+  "selectors": {
+    "reg": "#regNo",
+    "password": "#password",
+    "submit": "input[type='submit'][value='Submit']",
+    "resultContainer": "#result"
+  },
+  "waitMsAfterSubmit": 45000,
+  "perRequestDelayMs": 2000,
+  "regNumbers": [
+    "MBA/0001/61"
+  ],
+  "passwords": {
+    "MBA/0001/61": "iimc@0001"
+  },
+  "outputJson": "attendance.json",
+  "rawDir": "data"
+}

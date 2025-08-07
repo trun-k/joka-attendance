@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Attendance — Instant Dashboard</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 24px; }
+    .card { max-width: 960px; margin: 0 auto; padding: 16px; border: 1px solid #ddd; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+    .row { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+    input { padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; flex: 1; font-size: 16px; }
+    button { padding: 10px 14px; border: 1px solid #333; border-radius: 8px; background: #111; color: #fff; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background: #f5f5f5; }
+    .muted { color: #666; font-size: 14px; }
+    .pill { display: inline-block; padding: 4px 8px; border-radius: 999px; background: #eee; font-size: 12px; }
+    .hidden { display: none; }
+    #fallback { white-space: pre-wrap; background: #fafafa; border: 1px dashed #ddd; padding: 10px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Attendance — Instant Dashboard</h2>
+    <div class="muted">Data auto-updates nightly at midnight (IST) (or your cron). Paste reg no and hit Show.</div>
+    <div class="row">
+      <input id="reg" placeholder="Enter Registration Number" />
+      <button id="go">Show</button>
+      <span id="updated" class="pill hidden"></span>
+    </div>
+
+    <div id="result">
+      <div id="tableWrap" class="hidden">
+        <table id="attTable"></table>
+      </div>
+      <div id="fallback" class="hidden"></div>
+    </div>
+  </div>
+
+  <script>
+    async function loadData(){
+      const res = await fetch('attendance.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error('attendance.json missing. Run scraper or check Actions.');
+      return res.json();
+    }
+
+    function renderParsed(parsed){
+      const t = document.getElementById('attTable');
+      t.innerHTML = '';
+      const thead = document.createElement('thead');
+      const trh = document.createElement('tr');
+      ['Subject', 'Details'].forEach(h => {
+        const th = document.createElement('th'); th.textContent = h; trh.appendChild(th);
+      });
+      thead.appendChild(trh); t.appendChild(thead);
+
+      const tb = document.createElement('tbody');
+      for (const [subject, arr] of Object.entries(parsed)){
+        const tr = document.createElement('tr');
+        const td1 = document.createElement('td'); td1.textContent = subject; tr.appendChild(td1);
+        const td2 = document.createElement('td'); td2.textContent = Array.isArray(arr) ? arr.join(' | ') : String(arr); tr.appendChild(td2);
+        tb.appendChild(tr);
+      }
+      t.appendChild(tb);
+    }
+
+    function fmtStamp(iso){ try { return new Date(iso).toLocaleString(); } catch { return iso; } }
+
+    (async function(){
+      let data = null;
+      try {
+        data = await loadData();
+      } catch (e){
+        document.getElementById('fallback').classList.remove('hidden');
+        document.getElementById('fallback').textContent = 'No cached data yet. Run the scraper or wait for cron.';
+      }
+
+      const go = document.getElementById('go');
+      const regInput = document.getElementById('reg');
+      const updated = document.getElementById('updated');
+      const tableWrap = document.getElementById('tableWrap');
+      const fallback = document.getElementById('fallback');
+
+      function show(regNo){
+        if (!data || !data[regNo]){
+          tableWrap.classList.add('hidden');
+          fallback.classList.remove('hidden');
+          fallback.textContent = 'No record found for ' + regNo + '. Check your reg no or wait for the next run.';
+          updated.classList.add('hidden');
+          return;
+        }
+        const rec = data[regNo];
+        updated.textContent = 'Last updated: ' + fmtStamp(rec.lastScraped);
+        updated.classList.remove('hidden');
+
+        if (rec.parsed && Object.keys(rec.parsed).length){
+          renderParsed(rec.parsed);
+          tableWrap.classList.remove('hidden');
+          fallback.classList.add('hidden');
+        } else {
+          tableWrap.classList.add('hidden');
+          fallback.classList.remove('hidden');
+          fallback.textContent = rec.text || '(No text available from snapshot)';
+        }
+      }
+
+      go.addEventListener('click', () => show(regInput.value.trim()));
+      regInput.addEventListener('keydown', e => { if (e.key === 'Enter') show(regInput.value.trim()) });
+    })();
+  </script>
+</body>
+</html>
